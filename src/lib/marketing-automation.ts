@@ -18,6 +18,7 @@ export async function triggerQualifiedLeadMessages(lead: QualifiedLead, employee
   for (const template of templates) {
     const campaign = campaigns.find(c => c.channel === 'multi' || c.channel === template.channel);
     if (!campaign) continue;
+    await db.from('marketing_campaign_leads').upsert({ campaign_id: campaign.id, lead_id: lead.id }, { onConflict: 'campaign_id,lead_id', ignoreDuplicates: true });
     const recipient = template.channel === 'email' ? String(lead.email || '') : String(lead.phone || '');
     if (!recipient) continue;
     const dedupeKey = 'qualified:' + lead.id + ':' + template.id;
