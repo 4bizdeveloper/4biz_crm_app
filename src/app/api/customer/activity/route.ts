@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getAuthContext, canEditAssignedRecord } from '@/lib/department-auth';
+import { getAuthContext } from '@/lib/department-auth';
+import { canAccessCustomerProject } from '@/lib/customer-access';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function POST(request: Request) {
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
     const { data: project } = await supabaseAdmin.from('projects').select('assigned_to').eq('id', account.project_id).maybeSingle();
     assignedTo = project?.assigned_to ?? null;
   }
-  if (!canEditAssignedRecord(ctx, assignedTo)) return NextResponse.json({ error: 'You cannot update this customer project.' }, { status: 403 });
+  if (!canAccessCustomerProject(ctx, assignedTo)) return NextResponse.json({ error: 'You cannot update this customer project.' }, { status: 403 });
   if (body.progressPercent !== undefined) {
     const progress = Number(body.progressPercent);
     if (!Number.isInteger(progress) || progress < 0 || progress > 100) return NextResponse.json({ error: 'Progress must be a whole number from 0 to 100.' }, { status: 400 });
