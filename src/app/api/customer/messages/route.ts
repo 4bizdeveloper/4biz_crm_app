@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/department-auth';
 import { canAccessCustomerProject } from '@/lib/customer-access';
-const db = getSupabaseAdmin();
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-import { getSupabaseAdmin } from '@/lib/db';
+const db = getSupabaseAdmin();
 
 
 export async function GET(request: Request) {
