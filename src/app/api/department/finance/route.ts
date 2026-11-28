@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { canAccessDepartment, getAuthContext, isDepartmentHead } from '@/lib/department-auth';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 export async function GET() {
   const ctx = await getAuthContext();
