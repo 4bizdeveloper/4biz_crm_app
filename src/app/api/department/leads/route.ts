@@ -62,7 +62,8 @@ export async function PATCH(request: Request) {
     if (body.pipelineStage !== undefined) payload.marketing_pipeline_stage = String(body.pipelineStage);
     if (body.nextAction !== undefined) payload.next_action = body.nextAction || null;
     if (body.nextActionAt !== undefined) payload.next_action_at = body.nextActionAt || null;
-    activityDetails = body.notes || body.pipelineStage || 'Marketing lead updated';
+    if (typeof body.marketingConsent === 'boolean') { payload.marketing_consent = body.marketingConsent; payload.marketing_consent_at = body.marketingConsent ? new Date().toISOString() : null; }
+    activityDetails = body.marketingConsent === true ? 'Marketing consent recorded' : body.marketingConsent === false ? 'Marketing consent withdrawn' : (body.notes || body.pipelineStage || 'Marketing lead updated');
   } else if (action === 'transfer_to_sales') {
     if (!canManageDepartment(ctx, 'Marketing')) return NextResponse.json({ error: 'Only the Marketing lead or Super Admin can transfer leads to Sales' }, { status: 403 });
     if (!lead.is_high_conversion_probable) return NextResponse.json({ error: 'Only high-conversion leads can be transferred' }, { status: 400 });
