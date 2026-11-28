@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { hashPassword } from '@/lib/password';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 const publicFields = 'id,first_name,last_name,email,phone,department,job_title,role,status,hire_date,user_role,department_type,avatar_url,reports_to_id,employee_code,work_location,joined_at,notes,created_at';
 
 function canManageTarget(ctx: Awaited<ReturnType<typeof getAuthContext>>, department: string | null) {
