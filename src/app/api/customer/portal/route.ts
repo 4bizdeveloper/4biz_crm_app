@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getCustomerAuthContext } from '@/lib/customer-auth';
-const db = getSupabaseAdmin();
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-import { getSupabaseAdmin } from '@/lib/db';
+const db = getSupabaseAdmin();
 
 
 export async function GET() {
   const customer = await getCustomerAuthContext();
   if (!customer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const db = db!;
   const [projectResult, activityResult, messageResult] = await Promise.all([
     customer.project_id
       ? db.from('projects').select('*').eq('id', customer.project_id).maybeSingle()
