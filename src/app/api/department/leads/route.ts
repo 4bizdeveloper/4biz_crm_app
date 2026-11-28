@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { canAccessDepartment, canEditAssignedRecord, getAuthContext, isDepartmentHead } from '@/lib/department-auth';
 import { supabase } from '@/lib/supabase';
+import { triggerQualifiedLeadMessages } from '@/lib/marketing-automation';
 
 const departments = ['Marketing', 'Sales'] as const;
 type Department = (typeof departments)[number];
@@ -91,5 +92,8 @@ export async function PATCH(request: Request) {
   const { data, error } = await supabase.from('leads').update(payload).eq('id', leadId).select('*').single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await supabase.from('lead_activities').insert({ lead_id: leadId, employee_id: ctx.employeeId, department: ctx.department ?? (action.startsWith('marketing') || action === 'transfer_to_sales' ? 'Marketing' : 'Sales'), activity_type: activityType, details: activityDetails });
+  if (action === 'marketing_update' && data.status === 'Qualified' && lead.status !== 'Qualified' && data.marketing_consent) {
+    await triggerQualifiedLeadMessages(data, ctx.employeeId);
+  }
   return NextResponse.json({ success: true, data });
 }
