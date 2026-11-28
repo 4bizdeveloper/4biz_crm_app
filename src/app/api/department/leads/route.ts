@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { canAccessDepartment, canEditAssignedRecord, getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
 import { triggerQualifiedLeadMessages } from '@/lib/marketing-automation';
+const db = getSupabaseAdmin();
+
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+
 
 const departments = ['Marketing', 'Sales'] as const;
 type Department = (typeof departments)[number];
@@ -18,7 +21,7 @@ export async function GET(request: Request) {
   const department = (searchParams.get('department') ?? ctx.department ?? 'Sales') as Department;
   if (!departments.includes(department) || !canAccessDepartment(ctx, department)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-  let query = supabase.from('leads').select('*').order('last_activity_at', { ascending: false });
+  let query = db.from('leads').select('*').order('last_activity_at', { ascending: false });
   query = department === 'Marketing'
     ? query.eq('assigned_department', 'Marketing')
     : query.eq('assigned_department', 'Sales').eq('is_high_conversion_probable', true);
@@ -43,7 +46,7 @@ export async function PATCH(request: Request) {
   const { leadId, action } = body as { leadId?: string; action?: string };
   if (!leadId || !action) return NextResponse.json({ error: 'leadId and action are required' }, { status: 400 });
 
-  const { data: lead, error: leadError } = await supabase.from('leads').select('*').eq('id', leadId).single();
+  const { data: lead, error: leadError } = await db.from('leads').select('*').eq('id', leadId).single();
   if (leadError || !lead) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
   const payload: Record<string, unknown> = { last_activity_at: new Date().toISOString() };
   let activityType = action, activityDetails = '';
@@ -89,9 +92,9 @@ export async function PATCH(request: Request) {
     activityDetails = body.notes || body.salesPipelineStage || 'Sales lead updated';
   } else return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
 
-  const { data, error } = await supabase.from('leads').update(payload).eq('id', leadId).select('*').single();
+  const { data, error } = await db.from('leads').update(payload).eq('id', leadId).select('*').single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  await supabase.from('lead_activities').insert({ lead_id: leadId, employee_id: ctx.employeeId, department: ctx.department ?? (action.startsWith('marketing') || action === 'transfer_to_sales' ? 'Marketing' : 'Sales'), activity_type: activityType, details: activityDetails });
+  await db.from('lead_activities').insert({ lead_id: leadId, employee_id: ctx.employeeId, department: ctx.department ?? (action.startsWith('marketing') || action === 'transfer_to_sales' ? 'Marketing' : 'Sales'), activity_type: activityType, details: activityDetails });
   if (action === 'marketing_update' && data.status === 'Qualified' && (lead.status !== 'Qualified' || (!lead.marketing_consent && data.marketing_consent)) && data.marketing_consent) {
     await triggerQualifiedLeadMessages(data, ctx.employeeId);
   }
