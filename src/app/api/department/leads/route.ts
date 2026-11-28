@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { canAccessDepartment, canEditAssignedRecord, getAuthContext, isDepartmentHead } from '@/lib/department-auth';
 import { triggerQualifiedLeadMessages } from '@/lib/marketing-automation';
-import { getSupabaseAdmin } from '@/lib/db';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 const db = getSupabaseAdmin();
 
