@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+
 
 function allowed(ctx: Awaited<ReturnType<typeof getAuthContext>>) {
   return ctx.isAdmin || (ctx.department === 'Marketing' && isDepartmentHead(ctx));
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   const ctx = await getAuthContext();
   if (!ctx.employeeId && !ctx.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!allowed(ctx)) return NextResponse.json({ error: 'Only Marketing leads or Super Admin can send campaign messages.' }, { status: 403 });
-  const db = supabaseAdmin;
+  const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   let body: { campaignId?: string; templateId?: string; leadIds?: string[]; channel?: 'email'|'whatsapp' };
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
