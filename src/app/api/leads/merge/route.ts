@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { logLeadActivity, logPipelineChange } from '@/lib/lead-audit';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 // Fields that are carried over from the duplicate when the primary is empty.
 const MERGE_FILL_FIELDS = [
