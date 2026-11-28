@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
 import { hashPassword } from '@/lib/password';
-const db = getSupabaseAdmin();
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-import { getSupabaseAdmin } from '@/lib/db';
+const db = getSupabaseAdmin();
 
 
 function canManage(ctx: Awaited<ReturnType<typeof getAuthContext>>) {
