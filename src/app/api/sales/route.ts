@@ -28,9 +28,16 @@ export async function GET(request: Request) {
   }
   const [targets, quotations, invoices] = await Promise.all([targetQuery, quoteQuery, invoiceQuery]);
   if (targets.error || quotations.error || invoices.error) return NextResponse.json({ error: 'Unable to load sales performance data.' }, { status: 500 });
-  const actualRevenue = (invoices.data ?? []).filter(i=>i.status!=='Cancelled').reduce((sum,i)=>sum+Number(i.amount||0)+Number(i.tax_amount||0),0);
-  const actualDeals = (invoices.data ?? []).filter(i=>i.status!=='Cancelled').length;
-  return NextResponse.json({ targets: targets.data ?? [], quotations: quotations.data ?? [], actualRevenue, actualDeals });
+  const validInvoices = (invoices.data ?? []).filter(i=>i.status!=='Cancelled');
+  const actualRevenue = validInvoices.reduce((sum,i)=>sum+Number(i.amount||0)+Number(i.tax_amount||0),0);
+  const actualDeals = validInvoices.length;
+  const achievements = (targets.data ?? []).map(target => {
+    const employeeInvoices = validInvoices.filter(i=>i.created_by===target.employee_id);
+    const revenue = employeeInvoices.reduce((sum,i)=>sum+Number(i.amount||0)+Number(i.tax_amount||0),0);
+    const deals = employeeInvoices.length;
+    return { ...target, actual_revenue: revenue, actual_deals: deals, revenue_percent: Number(target.target_revenue)>0 ? Math.round(revenue/Number(target.target_revenue)*100) : 0, deals_percent: Number(target.target_deals)>0 ? Math.round(deals/Number(target.target_deals)*100) : 0 };
+  });
+  return NextResponse.json({ targets: targets.data ?? [], achievements, quotations: quotations.data ?? [], actualRevenue, actualDeals });
 }
 
 export async function POST(request: Request) {
