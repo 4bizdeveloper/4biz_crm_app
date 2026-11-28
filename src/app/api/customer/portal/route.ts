@@ -29,6 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const customer = await getCustomerAuthContext();
   if (!customer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (customer.must_change_password) return NextResponse.json({ error: 'Change your temporary password before messaging the team.' }, { status: 403 });
   let body: { message?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
   const message = String(body.message || '').trim();
