@@ -1,5 +1,9 @@
 name: Deploy Next.js App to VPS
 
+concurrency:
+  group: production-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -19,9 +23,17 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
+          script_stop: true
           script: |
+            set -e
+            echo "Entering production application directory"
             cd domains/crm.4bizglobal.com/public_html
-            git pull origin main
-            npm install
+            echo "Updating main branch"
+            git pull --ff-only origin main
+            echo "Installing locked dependencies"
+            npm ci
+            echo "Building production application"
             npm run build
-            pm2 restart all || echo "Deployment finished"
+            echo "Restarting application processes"
+            pm2 restart all
+            echo "Production deployment completed"
