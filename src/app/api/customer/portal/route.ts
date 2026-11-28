@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getCustomerAuthContext } from '@/lib/customer-auth';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+const db = getSupabaseAdmin();
+
+import { getSupabaseAdmin } from '@/lib/db';
+
 
 export async function GET() {
   const customer = await getCustomerAuthContext();
   if (!customer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const db = supabaseAdmin!;
+  const db = db!;
   const [projectResult, activityResult, messageResult] = await Promise.all([
     customer.project_id
       ? db.from('projects').select('*').eq('id', customer.project_id).maybeSingle()
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
   const message = String(body.message || '').trim();
   if (!message || message.length > 5000) return NextResponse.json({ error: 'Message must be between 1 and 5,000 characters.' }, { status: 400 });
-  const { data, error } = await supabaseAdmin!.from('customer_messages').insert({
+  const { data, error } = await db!.from('customer_messages').insert({
     customer_account_id: customer.id, project_id: customer.project_id, sender_type: 'customer', message,
   }).select('id,project_id,sender_type,message,created_at').single();
   if (error) return NextResponse.json({ error: 'Unable to send message.' }, { status: 500 });
