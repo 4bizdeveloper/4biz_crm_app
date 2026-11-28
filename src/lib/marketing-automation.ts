@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 type QualifiedLead = { id: string; name?: string | null; company?: string | null; email?: string | null; phone?: string | null; marketing_consent?: boolean };
 function fill(text: string, lead: QualifiedLead) {
@@ -6,8 +6,8 @@ function fill(text: string, lead: QualifiedLead) {
 }
 
 export async function triggerQualifiedLeadMessages(lead: QualifiedLead, employeeId: string | null) {
-  const db = supabaseAdmin;
-  if (!db || !lead.marketing_consent) return;
+  const db = getSupabaseAdmin();
+  if (!lead.marketing_consent) return;
   const [templatesResult, campaignsResult] = await Promise.all([
     db.from('message_templates').select('id,name,channel,subject,body').eq('is_active', true).eq('trigger_event', 'lead_qualified'),
     db.from('marketing_campaigns').select('id,channel').eq('status', 'Active').order('created_at', { ascending: false }),
