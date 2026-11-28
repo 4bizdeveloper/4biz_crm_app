@@ -16,7 +16,8 @@ export async function GET() {
     .select('id,email,customer_name,lead_id,project_id,is_active,must_change_password,last_login_at,created_at')
     .order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Unable to load customer accounts.' }, { status: 500 });
-  return NextResponse.json({ data: data ?? [] });
+  const { data: projects } = await supabaseAdmin.from('projects').select('id,project_name,client_name,status').order('created_at', { ascending: false }).limit(500);
+  return NextResponse.json({ data: data ?? [], projects: projects ?? [] });
 }
 
 export async function POST(request: Request) {
