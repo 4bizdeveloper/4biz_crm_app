@@ -90,6 +90,7 @@ export async function PATCH(request: Request) {
   if (!body.id) return NextResponse.json({ error: 'Quotation id is required.' }, { status: 400 });
   const { data: quote, error: findError } = await db.from('quotations').select('*').eq('id', body.id).maybeSingle();
   if (findError || !quote) return NextResponse.json({ error: 'Quotation not found.' }, { status: 404 });
+  if (!isSalesManager(ctx) && quote.created_by !== ctx.employeeId) return NextResponse.json({ error: 'You can only access quotations you created.' }, { status: 403 });
   if (body.action === 'approve' || body.action === 'reject') {
     if (!isSalesManager(ctx)) return NextResponse.json({ error: 'Only Sales leads or Super Admin can approve quotations.' }, { status: 403 });
     if (quote.status !== 'PendingApproval') return NextResponse.json({ error: 'Only pending quotations can be approved or rejected.' }, { status: 409 });
