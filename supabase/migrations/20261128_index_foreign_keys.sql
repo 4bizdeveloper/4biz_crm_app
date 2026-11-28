@@ -14,3 +14,7 @@ CREATE INDEX IF NOT EXISTS idx_quotations_approved_by ON public.quotations(appro
 CREATE INDEX IF NOT EXISTS idx_quotations_converted_invoice ON public.quotations(converted_invoice_id);
 CREATE INDEX IF NOT EXISTS idx_quotations_created_by ON public.quotations(created_by);
 CREATE INDEX IF NOT EXISTS idx_sales_targets_created_by ON public.sales_targets(created_by);
+
+-- Remove two duplicate lead-assignment indexes; retain the canonical assigned_* indexes.
+DROP INDEX IF EXISTS public.idx_leads_marketing_assignment;
+DROP INDEX IF EXISTS public.idx_leads_sales_assignment;
