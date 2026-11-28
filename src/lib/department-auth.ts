@@ -1,6 +1,5 @@
 import { cookies } from 'next/headers';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifySessionToken } from '@/lib/auth-session';
 
 export type Department = 'Marketing' | 'Sales' | 'Operations' | 'HR' | 'Finance';
@@ -12,7 +11,7 @@ export interface AuthContext {
   department: Department | null;
 }
 
-const db = supabaseAdmin ?? supabase;
+const db = getSupabaseAdmin();
 
 export async function getAuthContext(): Promise<AuthContext> {
   const cookieStore = await cookies();
