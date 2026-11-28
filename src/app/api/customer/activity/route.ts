@@ -19,6 +19,14 @@ export async function POST(request: Request) {
     assignedTo = project?.assigned_to ?? null;
   }
   if (!canEditAssignedRecord(ctx, assignedTo)) return NextResponse.json({ error: 'You cannot update this customer project.' }, { status: 403 });
+  if (body.progressPercent !== undefined) {
+    const progress = Number(body.progressPercent);
+    if (!Number.isInteger(progress) || progress < 0 || progress > 100) return NextResponse.json({ error: 'Progress must be a whole number from 0 to 100.' }, { status: 400 });
+    if (account.project_id) {
+      const { error: progressError } = await supabaseAdmin.from('projects').update({ progress_percent: progress }).eq('id', account.project_id);
+      if (progressError) return NextResponse.json({ error: 'Unable to update project progress.' }, { status: 500 });
+    }
+  }
   const { data, error } = await supabaseAdmin.from('customer_activity').insert({
     customer_account_id: account.id, project_id: account.project_id, activity_type: body.activityType || 'project_update',
     title, description: description || null, visible_to_customer: body.visibleToCustomer !== false,
