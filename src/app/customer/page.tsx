@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 
 type PortalData = {
  customer: { name: string; email: string; mustChangePassword: boolean };
- project: Record<string, unknown> | null;
+ project: { project_name?: string | null; description?: string | null; status?: string | null; start_date?: string | null; due_date?: string | null; progress_percent?: number | null } | null;
  activity: Array<{id:string;title:string;description:string|null;activity_type:string;created_at:string}>;
  messages: Array<{id:string;sender_type:string;message:string;created_at:string}>;
 };
