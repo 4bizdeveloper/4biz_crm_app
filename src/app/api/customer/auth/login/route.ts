@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyPassword } from '@/lib/password';
 import { createCustomerSessionToken } from '@/lib/customer-auth';
-import { getSupabaseAdmin } from '@/lib/db';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 
 export async function POST(request: Request) {
