@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+
 
 function isSalesManager(ctx: Awaited<ReturnType<typeof getAuthContext>>) {
   return ctx.isAdmin || (ctx.department === 'Sales' && isDepartmentHead(ctx));
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   const ctx = await getAuthContext();
   if (!authorized(ctx)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (ctx.department !== 'Sales' && !ctx.isAdmin) return NextResponse.json({ error: 'Sales access required.' }, { status: 403 });
-  const db = supabaseAdmin;
+  const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   const url = new URL(request.url);
   const start = url.searchParams.get('start') || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0,10);
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   const ctx = await getAuthContext();
   if (!authorized(ctx)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (ctx.department !== 'Sales' && !ctx.isAdmin) return NextResponse.json({ error: 'Sales access required.' }, { status: 403 });
-  const db = supabaseAdmin;
+  const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
@@ -90,7 +91,7 @@ export async function PATCH(request: Request) {
   const ctx = await getAuthContext();
   if (!authorized(ctx)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (ctx.department !== 'Sales' && !ctx.isAdmin) return NextResponse.json({ error: 'Sales access required.' }, { status: 403 });
-  const db = supabaseAdmin;
+  const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   let body: { id?: string; action?: string; reason?: string; dueDate?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
