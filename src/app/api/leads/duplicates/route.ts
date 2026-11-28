@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { normalizeEmail, normalizePhone, normalizeCompany } from '@/lib/lead-validation';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 // GET /api/leads/duplicates?email=&phone=&company=
 // Returns candidate duplicates for the given identity triple.
