@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { canAccessDepartment, getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { getSupabaseAdmin } from '@/lib/db';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 
 export const dynamic = 'force-dynamic';
