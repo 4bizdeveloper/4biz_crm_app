@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-const db = getSupabaseAdmin();
+import { getSupabaseAdmin } from '@/lib/db';
 
-import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+const db = getSupabaseAdmin();
 
 
 function allowed(ctx: Awaited<ReturnType<typeof getAuthContext>>) {
@@ -12,7 +12,7 @@ export async function GET() {
   const ctx = await getAuthContext();
   if (!ctx.employeeId && !ctx.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (ctx.department !== 'Marketing' && !ctx.isAdmin) return NextResponse.json({ error: 'Marketing access required.' }, { status: 403 });
-  if (!supabaseAdmin) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
+  if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   const { data, error } = await db.from('marketing_campaigns').select('*').order('created_at', { ascending: false });
   if (error) return NextResponse.json({ error: 'Unable to load campaigns.' }, { status: 500 });
   return NextResponse.json({ data: data ?? [] });
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const ctx = await getAuthContext();
   if (!ctx.employeeId && !ctx.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!allowed(ctx)) return NextResponse.json({ error: 'Only Marketing leads or Super Admin can manage campaigns.' }, { status: 403 });
-  if (!supabaseAdmin) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
+  if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
   const name = String(body.name || '').trim();
@@ -40,7 +40,7 @@ export async function PATCH(request: Request) {
   const ctx = await getAuthContext();
   if (!ctx.employeeId && !ctx.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!allowed(ctx)) return NextResponse.json({ error: 'Only Marketing leads or Super Admin can manage campaigns.' }, { status: 403 });
-  if (!supabaseAdmin) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
+  if (!db) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
   const id = String(body.id || '');
