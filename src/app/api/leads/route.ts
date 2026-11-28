@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext, isDepartmentHead } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   validateLeadBasics,
   isLeadStatus,
@@ -15,8 +13,10 @@ import {
 } from '@/lib/lead-validation';
 import { assertLeadAccess, canAccessLead } from '@/lib/lead-access';
 import { logLeadActivity, logPipelineChange } from '@/lib/lead-audit';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 // Default UAE/AED values applied consistently on create.
 const UAE_DEFAULTS = {
