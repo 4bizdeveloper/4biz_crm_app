@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { canAccessLead } from '@/lib/lead-access';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 // GET /api/leads/[id]/activity — full audit trail for a lead.
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
