@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 function corsHeaders(origin: string | null) {
   const allowed = (process.env.CONTACT_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
