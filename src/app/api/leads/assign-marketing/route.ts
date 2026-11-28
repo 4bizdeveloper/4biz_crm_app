@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/department-auth';
-import { supabase } from '@/lib/supabase';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-const db = supabaseAdmin ?? supabase;
+
+const db = getSupabaseAdmin();
 
 function canAssignMarketingLeads(ctx: Awaited<ReturnType<typeof getAuthContext>>) {
   return ctx.isAdmin || (ctx.department === 'Marketing' && ['Admin', 'DeptHead'].includes(ctx.userRole));
