@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { canAccessDepartment, getAuthContext, isDepartmentHead } from '@/lib/department-auth';
+import { getSupabaseAdmin } from '@/lib/db';
+
 
 export const dynamic = 'force-dynamic';
-const db = supabaseAdmin;
+const db = getSupabaseAdmin();
 const jsonError = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 async function authorize() {
   const ctx = await getAuthContext();
