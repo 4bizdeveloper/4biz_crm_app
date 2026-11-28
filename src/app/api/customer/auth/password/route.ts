@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getCustomerAuthContext } from '@/lib/customer-auth';
 import { hashPassword } from '@/lib/password';
-const db = getSupabaseAdmin();
+import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
-import { getSupabaseAdmin } from '@/lib/db';
+const db = getSupabaseAdmin();
 
 
 export async function PATCH(request: Request) {
