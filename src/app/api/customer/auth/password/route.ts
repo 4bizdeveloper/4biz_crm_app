@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getCustomerAuthContext } from '@/lib/customer-auth';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { hashPassword } from '@/lib/password';
+const db = getSupabaseAdmin();
+
+import { getSupabaseAdmin } from '@/lib/db';
+
 
 export async function PATCH(request: Request) {
   const customer = await getCustomerAuthContext();
@@ -11,7 +14,7 @@ export async function PATCH(request: Request) {
   const password = String(body.password || '');
   if (password.length < 10) return NextResponse.json({ error: 'Password must contain at least 10 characters.' }, { status: 400 });
   const { hash, salt } = await hashPassword(password);
-  const { error } = await supabaseAdmin!.from('customer_accounts')
+  const { error } = await db!.from('customer_accounts')
     .update({ password_hash: hash, password_salt: salt, must_change_password: false, updated_at: new Date().toISOString() })
     .eq('id', customer.id);
   if (error) return NextResponse.json({ error: 'Unable to update password.' }, { status: 500 });
