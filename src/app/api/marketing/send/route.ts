@@ -59,6 +59,7 @@ export async function POST(request: Request) {
   if (!campaign || !template || !template.is_active || template.channel !== channel || leadsError) return NextResponse.json({ error: 'Campaign, template or lead selection is invalid.' }, { status: 400 });
   if (campaign.status !== 'Active') return NextResponse.json({ error: 'Campaign must be Active or Scheduled before sending.' }, { status: 400 });
   const selected = leads ?? [];
+  if (selected.length) await db.from('marketing_campaign_leads').upsert(selected.map(lead => ({ campaign_id: campaignId, lead_id: lead.id })), { onConflict: 'campaign_id,lead_id', ignoreDuplicates: true });
   const results: Array<{leadId:string;status:string;reason?:string}> = [];
   for (const lead of selected) {
     if (!lead.marketing_consent) { results.push({ leadId: lead.id, status: 'skipped', reason: 'No recorded marketing consent.' }); continue; }
