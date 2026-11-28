@@ -56,8 +56,7 @@ export async function getCustomerAuthContext() {
   const store = await cookies();
   const session = await verifyCustomerSessionToken(store.get('customer_session')?.value);
   if (!session) return null;
-  const db = supabaseAdmin;
-  if (!db) throw new Error('Server-side Supabase service key is required for customer portal');
+  const db = getSupabaseAdmin();
   const { data, error } = await db.from('customer_accounts')
     .select('id,email,customer_name,lead_id,project_id,is_active,must_change_password')
     .eq('id', session.sub).maybeSingle();
