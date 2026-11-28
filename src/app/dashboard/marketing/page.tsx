@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-type Lead = { id:string; name:string; company?:string; email:string; status:string; source?:string; campaign_name?:string; lead_score?:number; conversion_probability?:number; is_high_conversion_probable?:boolean; marketing_notes?:string; marketing_pipeline_stage?:string; assigned_marketing_id?:string|null };
+type Lead = { id:string; name:string; company?:string; email:string; status:string; source?:string; campaign_name?:string; lead_score?:number; conversion_probability?:number; is_high_conversion_probable?:boolean; marketing_consent?:boolean; marketing_notes?:string; marketing_pipeline_stage?:string; assigned_marketing_id?:string|null };
 type Employee = {id:string;first_name:string;last_name:string};
 const stages=['New','Research','Engaged','Qualified','High Intent','Handover Ready'];
 
