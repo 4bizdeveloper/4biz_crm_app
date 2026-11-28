@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyPassword } from '@/lib/password';
 import { createCustomerSessionToken } from '@/lib/customer-auth';
+import { getSupabaseAdmin } from '@/lib/db';
+
 
 export async function POST(request: Request) {
-  const db = supabaseAdmin;
+  const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: 'Customer portal is not configured. Add the Supabase server service key.' }, { status: 503 });
   let body: { email?: string; password?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
