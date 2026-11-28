@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   const ctx = await getAuthContext();
   if (!ctx.employeeId && !ctx.isAdmin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Server-side Supabase service key is required.' }, { status: 503 });
-  let body: { accountId?: string; title?: string; description?: string; activityType?: string; visibleToCustomer?: boolean };
+  let body: { accountId?: string; title?: string; description?: string; activityType?: string; visibleToCustomer?: boolean; progressPercent?: number };
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
   const title = String(body.title || '').trim();
   const description = String(body.description || '').trim();
