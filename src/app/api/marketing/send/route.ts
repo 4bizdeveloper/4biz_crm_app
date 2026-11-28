@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     db.from('leads').select('id,name,company,email,phone,status,is_high_conversion_probable,marketing_consent').in('id', leadIds),
   ]);
   if (!campaign || !template || !template.is_active || template.channel !== channel || leadsError) return NextResponse.json({ error: 'Campaign, template or lead selection is invalid.' }, { status: 400 });
-  if (!['Active','Scheduled'].includes(campaign.status)) return NextResponse.json({ error: 'Campaign must be Active or Scheduled before sending.' }, { status: 400 });
+  if (campaign.status !== 'Active') return NextResponse.json({ error: 'Campaign must be Active or Scheduled before sending.' }, { status: 400 });
   const selected = leads ?? [];
   const results: Array<{leadId:string;status:string;reason?:string}> = [];
   for (const lead of selected) {
