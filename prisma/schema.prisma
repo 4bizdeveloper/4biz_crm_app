@@ -1,0 +1,848 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_accounts {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                     String                     @unique
+  name                     String
+  account_type             String
+  description              String?
+  is_system                Boolean                    @default(false)
+  is_active                Boolean                    @default(true)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  accounting_expenses      accounting_expenses[]
+  accounting_journal_lines accounting_journal_lines[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_expenses {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expense_number      String               @unique
+  vendor_id           String?              @db.Uuid
+  category_account_id String?              @db.Uuid
+  description         String
+  amount              Decimal              @db.Decimal(14, 2)
+  tax_amount          Decimal              @default(0) @db.Decimal(14, 2)
+  currency            String               @default("AED")
+  expense_date        DateTime             @default(dbgenerated("CURRENT_DATE")) @db.Date
+  due_date            DateTime?            @db.Date
+  status              String               @default("Pending")
+  payment_method      String?
+  reference           String?
+  notes               String?
+  created_by          String?              @db.Uuid
+  created_at          DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime             @default(now()) @db.Timestamptz(6)
+  accounting_accounts accounting_accounts? @relation(fields: [category_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  employees           employees?           @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  accounting_vendors  accounting_vendors?  @relation(fields: [vendor_id], references: [id], onUpdate: NoAction)
+
+  @@index([category_account_id], map: "idx_accounting_expenses_account")
+  @@index([created_by], map: "idx_accounting_expenses_created_by")
+  @@index([expense_date(sort: Desc)], map: "idx_accounting_expenses_date")
+  @@index([status], map: "idx_accounting_expenses_status")
+  @@index([vendor_id], map: "idx_accounting_expenses_vendor")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_journal_entries {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entry_number             String                     @unique
+  entry_date               DateTime                   @default(dbgenerated("CURRENT_DATE")) @db.Date
+  description              String
+  reference                String?
+  status                   String                     @default("Draft")
+  currency                 String                     @default("AED")
+  created_by               String?                    @db.Uuid
+  posted_at                DateTime?                  @db.Timestamptz(6)
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  employees                employees?                 @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  accounting_journal_lines accounting_journal_lines[]
+
+  @@index([created_by], map: "idx_accounting_journal_created_by")
+  @@index([entry_date(sort: Desc)], map: "idx_accounting_journal_date")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_journal_lines {
+  id                         String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  journal_entry_id           String                     @db.Uuid
+  account_id                 String                     @db.Uuid
+  description                String?
+  debit                      Decimal                    @default(0) @db.Decimal(14, 2)
+  credit                     Decimal                    @default(0) @db.Decimal(14, 2)
+  accounting_accounts        accounting_accounts        @relation(fields: [account_id], references: [id], onUpdate: NoAction)
+  accounting_journal_entries accounting_journal_entries @relation(fields: [journal_entry_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([account_id], map: "idx_accounting_journal_lines_account")
+  @@index([journal_entry_id], map: "idx_accounting_journal_lines_entry")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_payments {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id   String     @db.Uuid
+  amount       Decimal    @db.Decimal(14, 2)
+  payment_date DateTime   @default(dbgenerated("CURRENT_DATE")) @db.Date
+  method       String     @default("Bank Transfer")
+  reference    String?
+  notes        String?
+  created_by   String?    @db.Uuid
+  created_at   DateTime   @default(now()) @db.Timestamptz(6)
+  employees    employees? @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  invoices     invoices   @relation(fields: [invoice_id], references: [id], onUpdate: NoAction)
+
+  @@index([created_by], map: "idx_accounting_payments_created_by")
+  @@index([invoice_id, payment_date(sort: Desc)], map: "idx_accounting_payments_invoice")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model accounting_vendors {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String
+  email               String?
+  phone               String?
+  tax_number          String?
+  address             String?
+  payment_terms       String?
+  notes               String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  accounting_expenses accounting_expenses[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model crm_tasks {
+  id                                         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id                                    String?        @db.Uuid
+  department                                 DepartmentType
+  assigned_to                                String?        @db.Uuid
+  created_by                                 String?        @db.Uuid
+  title                                      String
+  description                                String?
+  task_type                                  String         @default("Follow-up")
+  priority                                   String         @default("Medium")
+  scheduled_at                               DateTime?      @db.Timestamptz(6)
+  completed_at                               DateTime?      @db.Timestamptz(6)
+  status                                     String         @default("Open")
+  created_at                                 DateTime       @default(now()) @db.Timestamptz(6)
+  employees_crm_tasks_assigned_toToemployees employees?     @relation("crm_tasks_assigned_toToemployees", fields: [assigned_to], references: [id], onUpdate: NoAction)
+  employees_crm_tasks_created_byToemployees  employees?     @relation("crm_tasks_created_byToemployees", fields: [created_by], references: [id], onUpdate: NoAction)
+  leads                                      leads?         @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([assigned_to, scheduled_at], map: "idx_crm_tasks_assigned_schedule")
+  @@index([assigned_to], map: "idx_crm_tasks_assigned_to")
+  @@index([created_by], map: "idx_crm_tasks_created_by")
+  @@index([department, scheduled_at], map: "idx_crm_tasks_department_schedule")
+  @@index([lead_id], map: "idx_crm_tasks_lead_id")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model customer_accounts {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                String              @unique
+  customer_name        String
+  password_hash        String
+  password_salt        String
+  lead_id              String?             @db.Uuid
+  project_id           String?             @db.Uuid
+  is_active            Boolean             @default(true)
+  must_change_password Boolean             @default(true)
+  last_login_at        DateTime?           @db.Timestamptz(6)
+  created_by           String?             @db.Uuid
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime            @default(now()) @db.Timestamptz(6)
+  employees            employees?          @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  leads                leads?              @relation(fields: [lead_id], references: [id], onUpdate: NoAction)
+  projects             projects?           @relation(fields: [project_id], references: [id], onUpdate: NoAction)
+  customer_activity    customer_activity[]
+  customer_messages    customer_messages[]
+
+  @@index([created_by], map: "idx_customer_accounts_created_by")
+  @@index([lead_id], map: "idx_customer_accounts_lead")
+  @@index([project_id], map: "idx_customer_accounts_project")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model customer_activity {
+  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customer_account_id    String            @db.Uuid
+  project_id             String?           @db.Uuid
+  activity_type          String
+  title                  String
+  description            String?
+  visible_to_customer    Boolean           @default(true)
+  created_by_employee_id String?           @db.Uuid
+  created_at             DateTime          @default(now()) @db.Timestamptz(6)
+  employees              employees?        @relation(fields: [created_by_employee_id], references: [id], onUpdate: NoAction)
+  customer_accounts      customer_accounts @relation(fields: [customer_account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects               projects?         @relation(fields: [project_id], references: [id], onUpdate: NoAction)
+
+  @@index([customer_account_id, created_at(sort: Desc)], map: "idx_customer_activity_account_date")
+  @@index([created_by_employee_id], map: "idx_customer_activity_created_by_employee")
+  @@index([project_id], map: "idx_customer_activity_project")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model customer_messages {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customer_account_id String            @db.Uuid
+  project_id          String?           @db.Uuid
+  sender_type         String
+  sender_employee_id  String?           @db.Uuid
+  message             String
+  read_at             DateTime?         @db.Timestamptz(6)
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  customer_accounts   customer_accounts @relation(fields: [customer_account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects            projects?         @relation(fields: [project_id], references: [id], onUpdate: NoAction)
+  employees           employees?        @relation(fields: [sender_employee_id], references: [id], onUpdate: NoAction)
+
+  @@index([customer_account_id, created_at(sort: Desc)], map: "idx_customer_messages_account_date")
+  @@index([project_id], map: "idx_customer_messages_project")
+  @@index([sender_employee_id], map: "idx_customer_messages_sender_employee")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model department_modules {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  department_id String      @db.Uuid
+  module_key    String
+  module_name   String
+  description   String?
+  is_enabled    Boolean     @default(true)
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  departments   departments @relation(fields: [department_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([department_id, module_key])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model department_tasks {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String
+  description  String?
+  department   DepartmentType
+  assigned_to  String?        @db.Uuid
+  lead_id      String?        @db.Uuid
+  scheduled_at DateTime       @db.Timestamptz(6)
+  is_completed Boolean        @default(false)
+  created_at   DateTime       @default(now()) @db.Timestamptz(6)
+  employees    employees?     @relation(fields: [assigned_to], references: [id], onUpdate: NoAction)
+  leads        leads?         @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([assigned_to], map: "idx_department_tasks_assigned_to")
+  @@index([department], map: "idx_department_tasks_department")
+  @@index([lead_id], map: "idx_department_tasks_lead_id")
+  @@index([scheduled_at], map: "idx_department_tasks_scheduled_at")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model departments {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code               String               @unique
+  name               String               @unique
+  description        String?
+  is_active          Boolean              @default(true)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  department_modules department_modules[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model employees {
+  id                                                 String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  first_name                                         String
+  last_name                                          String
+  email                                              String                       @unique
+  phone                                              String?
+  department                                         String?
+  job_title                                          String?
+  role                                               EmployeeRole                 @default(Sales)
+  status                                             EmployeeStatus               @default(Active)
+  hire_date                                          DateTime                     @default(now()) @db.Date
+  created_at                                         DateTime                     @default(now()) @db.Timestamptz(6)
+  user_role                                          UserRole                     @default(Employee)
+  department_type                                    DepartmentType               @default(Sales)
+  avatar_url                                         String?
+  password                                           String?
+  reports_to_id                                      String?                      @db.Uuid
+  employee_code                                      String?
+  work_location                                      String?
+  joined_at                                          DateTime?                    @db.Date
+  notes                                              String?
+  password_hash                                      String?
+  password_salt                                      String?
+  accounting_expenses                                accounting_expenses[]
+  accounting_journal_entries                         accounting_journal_entries[]
+  accounting_payments                                accounting_payments[]
+  crm_tasks_crm_tasks_assigned_toToemployees         crm_tasks[]                  @relation("crm_tasks_assigned_toToemployees")
+  crm_tasks_crm_tasks_created_byToemployees          crm_tasks[]                  @relation("crm_tasks_created_byToemployees")
+  customer_accounts                                  customer_accounts[]
+  customer_activity                                  customer_activity[]
+  customer_messages                                  customer_messages[]
+  department_tasks                                   department_tasks[]
+  employees                                          employees?                   @relation("employeesToemployees", fields: [reports_to_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_employees                                    employees[]                  @relation("employeesToemployees")
+  invoices                                           invoices[]
+  lead_activities                                    lead_activities[]
+  lead_merges                                        lead_merges[]
+  lead_pipeline_history                              lead_pipeline_history[]
+  leads_leads_archived_byToemployees                 leads[]                      @relation("leads_archived_byToemployees")
+  leads_leads_assigned_dept_head_idToemployees       leads[]                      @relation("leads_assigned_dept_head_idToemployees")
+  leads_leads_assigned_employee_idToemployees        leads[]                      @relation("leads_assigned_employee_idToemployees")
+  leads_leads_assigned_marketing_idToemployees       leads[]                      @relation("leads_assigned_marketing_idToemployees")
+  leads_leads_assigned_sales_idToemployees           leads[]                      @relation("leads_assigned_sales_idToemployees")
+  marketing_campaigns                                marketing_campaigns[]
+  message_templates                                  message_templates[]
+  outbound_messages                                  outbound_messages[]
+  quotations_quotations_approved_byToemployees       quotations[]                 @relation("quotations_approved_byToemployees")
+  quotations_quotations_created_byToemployees        quotations[]                 @relation("quotations_created_byToemployees")
+  sales_targets_sales_targets_created_byToemployees  sales_targets[]              @relation("sales_targets_created_byToemployees")
+  sales_targets_sales_targets_employee_idToemployees sales_targets[]              @relation("sales_targets_employee_idToemployees")
+
+  @@index([reports_to_id], map: "idx_employees_reports_to")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model invoices {
+  id                                                   String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id                                              String?               @db.Uuid
+  project_id                                           String?               @db.Uuid
+  client_name                                          String
+  amount                                               Decimal               @default(0) @db.Decimal
+  tax_amount                                           Decimal               @default(0) @db.Decimal
+  status                                               InvoiceStatus         @default(Draft)
+  due_date                                             DateTime              @db.Date
+  created_at                                           DateTime              @default(now()) @db.Timestamptz(6)
+  created_by                                           String?               @db.Uuid
+  quotation_id                                         String?               @unique(map: "idx_invoices_quotation_unique", where: raw("(quotation_id IS NOT NULL)")) @db.Uuid
+  accounting_payments                                  accounting_payments[]
+  employees                                            employees?            @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leads                                                leads?                @relation(fields: [lead_id], references: [id], onUpdate: NoAction)
+  projects                                             projects?             @relation(fields: [project_id], references: [id], onUpdate: NoAction)
+  quotations_invoices_quotation_idToquotations         quotations?           @relation("invoices_quotation_idToquotations", fields: [quotation_id], references: [id], onUpdate: NoAction)
+  quotations_quotations_converted_invoice_idToinvoices quotations[]          @relation("quotations_converted_invoice_idToinvoices")
+
+  @@index([created_by], map: "idx_invoices_created_by")
+  @@index([lead_id], map: "idx_invoices_lead_id")
+  @@index([project_id], map: "idx_invoices_project_id")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lead_activities {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id       String          @db.Uuid
+  employee_id   String?         @db.Uuid
+  department    DepartmentType?
+  activity_type String
+  subject       String?
+  details       String?
+  activity_at   DateTime        @default(now()) @db.Timestamptz(6)
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  employees     employees?      @relation(fields: [employee_id], references: [id], onUpdate: NoAction)
+  leads         leads           @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([employee_id], map: "idx_lead_activities_employee")
+  @@index([lead_id, activity_at(sort: Desc)], map: "idx_lead_activities_lead_at")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lead_merges {
+  id                                         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  primary_lead_id                            String     @db.Uuid
+  duplicate_lead_id                          String     @db.Uuid
+  merged_by                                  String?    @db.Uuid
+  snapshot                                   Json       @default("{}")
+  merge_notes                                String?
+  merged_at                                  DateTime   @default(now()) @db.Timestamptz(6)
+  leads_lead_merges_duplicate_lead_idToleads leads      @relation("lead_merges_duplicate_lead_idToleads", fields: [duplicate_lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  employees                                  employees? @relation(fields: [merged_by], references: [id], onUpdate: NoAction)
+  leads_lead_merges_primary_lead_idToleads   leads      @relation("lead_merges_primary_lead_idToleads", fields: [primary_lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([duplicate_lead_id], map: "idx_lead_merges_duplicate")
+  @@index([merged_by], map: "idx_lead_merges_merged_by")
+  @@index([primary_lead_id], map: "idx_lead_merges_primary")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lead_pipeline_history {
+  id                     String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id                String     @db.Uuid
+  changed_by             String?    @db.Uuid
+  from_status            String?
+  to_status              String?
+  from_marketing_stage   String?
+  to_marketing_stage     String?
+  from_sales_stage       String?
+  to_sales_stage         String?
+  from_department        String?
+  to_department          String?
+  from_assigned_employee String?    @db.Uuid
+  to_assigned_employee   String?    @db.Uuid
+  note                   String?
+  changed_at             DateTime   @default(now()) @db.Timestamptz(6)
+  employees              employees? @relation(fields: [changed_by], references: [id], onUpdate: NoAction)
+  leads                  leads      @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([changed_by], map: "idx_lead_pipeline_history_changed_by")
+  @@index([lead_id, changed_at(sort: Desc)], map: "idx_lead_pipeline_history_lead_changed_at")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model leads {
+  id                                               String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                             String
+  email                                            String?
+  company                                          String?
+  value                                            Decimal                    @default(0) @db.Decimal
+  created_at                                       DateTime                   @default(now()) @db.Timestamptz(6)
+  phone                                            String?
+  source                                           String                     @default("Website")
+  notes                                            String?
+  assigned_to                                      String?
+  requirements                                     String?
+  campaign_name                                    String?
+  interactions                                     Json                       @default("[]")
+  tasks                                            Json                       @default("[]")
+  documents                                        Json                       @default("[]")
+  quotation_details                                Json                       @default("{}")
+  discount_pct                                     Decimal                    @default(0) @db.Decimal
+  handover_notes                                   String?
+  contact_info                                     String?
+  first_name                                       String?
+  last_name                                        String?
+  display_name                                     String?
+  job_title                                        String?
+  department                                       String?
+  secondary_email                                  String?
+  mobile_number                                    String?
+  alternative_number                               String?
+  whatsapp_number                                  String?
+  preferred_contact_method                         String                     @default("Email")
+  preferred_language                               String                     @default("English")
+  contact_time_preference                          String?
+  country                                          String?
+  emirate_state                                    String?
+  city                                             String?
+  address                                          String?
+  time_zone                                        String                     @default("UTC")
+  company_website                                  String?
+  industry                                         String?
+  company_size                                     String?
+  number_of_employees                              Int                        @default(0)
+  annual_revenue_range                             String?
+  business_type                                    String?
+  company_location                                 String?
+  vat_trn_number                                   String?
+  customer_type                                    String                     @default("New Prospect")
+  parent_company                                   String?
+  linkedin_company_url                             String?
+  interested_service                               String?
+  sub_service                                      String?
+  product_category                                 String?
+  requirement_description                          String?
+  main_pain_point                                  String?
+  expected_solution                                String?
+  estimated_budget                                 Decimal                    @default(0) @db.Decimal
+  expected_purchase_date                           DateTime?                  @db.Date
+  project_timeline                                 String?
+  urgency                                          String                     @default("Medium")
+  quantity                                         Int                        @default(1)
+  project_location                                 String?
+  existing_vendor                                  String?
+  competitors_considered                           String?
+  additional_requirements                          String?
+  sub_source                                       String?
+  campaign_id                                      String?
+  ad_set                                           String?
+  ad_name                                          String?
+  keyword                                          String?
+  landing_page                                     String?
+  referral_url                                     String?
+  utm_source                                       String?
+  utm_medium                                       String?
+  utm_campaign                                     String?
+  utm_content                                      String?
+  utm_term                                         String?
+  first_touch_source                               String?
+  latest_touch_source                              String?
+  lead_score                                       Int                        @default(0)
+  branch                                           String                     @default("Main Branch")
+  team                                             String                     @default("Sales Team")
+  last_activity_at                                 DateTime                   @default(now()) @db.Timestamptz(6)
+  follow_up_date                                   DateTime?                  @db.Timestamptz(6)
+  first_response_time_minutes                      Int                        @default(0)
+  status                                           LeadStatus                 @default(New)
+  approval_status                                  ApprovalStatus             @default(None)
+  payment_status                                   PaymentStatus              @default(Unpaid)
+  lead_temperature                                 LeadTemperature            @default(Warm)
+  assigned_department                              DepartmentType?            @default(Sales)
+  assigned_dept_head_id                            String?                    @db.Uuid
+  assigned_employee_id                             String?                    @db.Uuid
+  is_high_conversion_probable                      Boolean                    @default(false)
+  marketing_notes                                  String?
+  sales_notes                                      String?
+  call_scheduled_at                                DateTime?                  @db.Timestamptz(6)
+  assigned_marketing_id                            String?                    @db.Uuid
+  assigned_sales_id                                String?                    @db.Uuid
+  conversion_probability                           Decimal                    @default(0) @db.Decimal(5, 2)
+  marketing_pipeline_stage                         String                     @default("New")
+  sales_pipeline_stage                             String                     @default("Qualification")
+  next_action                                      String?
+  next_action_at                                   DateTime?                  @db.Timestamptz(6)
+  last_contacted_at                                DateTime?                  @db.Timestamptz(6)
+  qualified_at                                     DateTime?                  @db.Timestamptz(6)
+  converted_at                                     DateTime?                  @db.Timestamptz(6)
+  updated_at                                       DateTime                   @default(now()) @db.Timestamptz(6)
+  archived_at                                      DateTime?                  @db.Timestamptz(6)
+  archived_by                                      String?                    @db.Uuid
+  archived_reason                                  String?
+  merged_into_id                                   String?                    @db.Uuid
+  normalized_email                                 String?
+  normalized_phone                                 String?
+  normalized_company                               String?
+  currency                                         String                     @default("AED")
+  marketing_consent                                Boolean                    @default(false)
+  marketing_consent_at                             DateTime?                  @db.Timestamptz(6)
+  crm_tasks                                        crm_tasks[]
+  customer_accounts                                customer_accounts[]
+  department_tasks                                 department_tasks[]
+  invoices                                         invoices[]
+  lead_activities                                  lead_activities[]
+  lead_merges_lead_merges_duplicate_lead_idToleads lead_merges[]              @relation("lead_merges_duplicate_lead_idToleads")
+  lead_merges_lead_merges_primary_lead_idToleads   lead_merges[]              @relation("lead_merges_primary_lead_idToleads")
+  lead_pipeline_history                            lead_pipeline_history[]
+  employees_leads_archived_byToemployees           employees?                 @relation("leads_archived_byToemployees", fields: [archived_by], references: [id], onUpdate: NoAction)
+  employees_leads_assigned_dept_head_idToemployees employees?                 @relation("leads_assigned_dept_head_idToemployees", fields: [assigned_dept_head_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  employees_leads_assigned_employee_idToemployees  employees?                 @relation("leads_assigned_employee_idToemployees", fields: [assigned_employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  employees_leads_assigned_marketing_idToemployees employees?                 @relation("leads_assigned_marketing_idToemployees", fields: [assigned_marketing_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  employees_leads_assigned_sales_idToemployees     employees?                 @relation("leads_assigned_sales_idToemployees", fields: [assigned_sales_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leads                                            leads?                     @relation("leadsToleads", fields: [merged_into_id], references: [id], onUpdate: NoAction)
+  other_leads                                      leads[]                    @relation("leadsToleads")
+  marketing_campaign_leads                         marketing_campaign_leads[]
+  outbound_messages                                outbound_messages[]
+  projects                                         projects[]
+  quotations                                       quotations[]
+
+  @@index([archived_at], map: "idx_leads_archived_at")
+  @@index([archived_by], map: "idx_leads_archived_by")
+  @@index([assigned_department], map: "idx_leads_assigned_department")
+  @@index([assigned_dept_head_id], map: "idx_leads_assigned_dept_head")
+  @@index([assigned_employee_id], map: "idx_leads_assigned_employee")
+  @@index([assigned_marketing_id], map: "idx_leads_assigned_marketing")
+  @@index([assigned_sales_id], map: "idx_leads_assigned_sales")
+  @@index([call_scheduled_at], map: "idx_leads_call_scheduled_at")
+  @@index([conversion_probability(sort: Desc)], map: "idx_leads_conversion_probability")
+  @@index([normalized_email, normalized_company], map: "idx_leads_dedupe_email_company")
+  @@index([follow_up_date], map: "idx_leads_follow_up_date")
+  @@index([is_high_conversion_probable], map: "idx_leads_high_conversion", where: raw("(is_high_conversion_probable = true)"))
+  @@index([marketing_consent], map: "idx_leads_marketing_consent", where: raw("(marketing_consent = true)"))
+  @@index([marketing_pipeline_stage], map: "idx_leads_marketing_stage")
+  @@index([merged_into_id], map: "idx_leads_merged_into")
+  @@index([next_action_at], map: "idx_leads_next_action_at")
+  @@index([normalized_company], map: "idx_leads_normalized_company")
+  @@index([normalized_email], map: "idx_leads_normalized_email")
+  @@index([normalized_phone], map: "idx_leads_normalized_phone")
+  @@index([sales_pipeline_stage], map: "idx_leads_sales_stage")
+  @@index([updated_at(sort: Desc)], map: "idx_leads_updated_at")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model marketing_campaign_leads {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campaign_id         String              @db.Uuid
+  lead_id             String              @db.Uuid
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  marketing_campaigns marketing_campaigns @relation(fields: [campaign_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  leads               leads               @relation(fields: [lead_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([campaign_id, lead_id])
+  @@index([lead_id], map: "idx_marketing_campaign_leads_lead")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model marketing_campaigns {
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                     String
+  channel                  String                     @default("multi")
+  platform                 String?
+  source                   String?
+  objective                String?
+  budget                   Decimal                    @default(0) @db.Decimal(14, 2)
+  spend                    Decimal                    @default(0) @db.Decimal(14, 2)
+  currency                 String                     @default("AED")
+  start_date               DateTime?                  @db.Date
+  end_date                 DateTime?                  @db.Date
+  status                   String                     @default("Draft")
+  external_campaign_id     String?
+  external_account_id      String?
+  notes                    String?
+  created_by               String?                    @db.Uuid
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  marketing_campaign_leads marketing_campaign_leads[]
+  employees                employees?                 @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  outbound_messages        outbound_messages[]
+
+  @@index([created_by], map: "idx_marketing_campaigns_created_by")
+  @@index([status, start_date, end_date], map: "idx_marketing_campaigns_status_dates")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model message_templates {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name              String
+  channel           String
+  trigger_event     String              @default("manual")
+  subject           String?
+  body              String
+  is_active         Boolean             @default(true)
+  created_by        String?             @db.Uuid
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
+  employees         employees?          @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  outbound_messages outbound_messages[]
+
+  @@index([created_by], map: "idx_message_templates_created_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model outbound_messages {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lead_id             String?              @db.Uuid
+  campaign_id         String?              @db.Uuid
+  template_id         String?              @db.Uuid
+  channel             String
+  recipient           String
+  subject             String?
+  body                String
+  status              String               @default("queued")
+  provider            String?
+  provider_message_id String?
+  dedupe_key          String               @unique
+  error_message       String?
+  created_by          String?              @db.Uuid
+  sent_at             DateTime?            @db.Timestamptz(6)
+  created_at          DateTime             @default(now()) @db.Timestamptz(6)
+  marketing_campaigns marketing_campaigns? @relation(fields: [campaign_id], references: [id], onUpdate: NoAction)
+  employees           employees?           @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  leads               leads?               @relation(fields: [lead_id], references: [id], onUpdate: NoAction)
+  message_templates   message_templates?   @relation(fields: [template_id], references: [id], onUpdate: NoAction)
+
+  @@index([campaign_id, created_at(sort: Desc)], map: "idx_outbound_messages_campaign_date")
+  @@index([created_by], map: "idx_outbound_messages_created_by")
+  @@index([lead_id, created_at(sort: Desc)], map: "idx_outbound_messages_lead_date")
+  @@index([template_id], map: "idx_outbound_messages_template")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model projects {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  client_name       String
+  project_name      String
+  budget            Decimal             @default(0) @db.Decimal
+  assigned_to       String?
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  start_date        DateTime            @default(now()) @db.Date
+  due_date          DateTime?           @db.Date
+  description       String?
+  status            ProjectStatus       @default(Planning)
+  lead_id           String?             @db.Uuid
+  progress_percent  Int                 @default(0)
+  customer_accounts customer_accounts[]
+  customer_activity customer_activity[]
+  customer_messages customer_messages[]
+  invoices          invoices[]
+  leads             leads?              @relation(fields: [lead_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([lead_id], map: "idx_projects_lead_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model quotation_items {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quotation_id String     @db.Uuid
+  description  String
+  quantity     Decimal    @default(1) @db.Decimal(12, 3)
+  unit_price   Decimal    @default(0) @db.Decimal(14, 2)
+  tax_rate     Decimal    @default(0) @db.Decimal(7, 4)
+  line_total   Decimal    @default(0) @db.Decimal(14, 2)
+  sort_order   Int        @default(0)
+  quotations   quotations @relation(fields: [quotation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([quotation_id], map: "idx_quotation_items_quotation")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model quotations {
+  id                                                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  quotation_number                                   String            @unique
+  lead_id                                            String?           @db.Uuid
+  client_name                                        String
+  client_email                                       String?
+  client_phone                                       String?
+  currency                                           String            @default("AED")
+  subtotal                                           Decimal           @default(0) @db.Decimal(14, 2)
+  tax_amount                                         Decimal           @default(0) @db.Decimal(14, 2)
+  total_amount                                       Decimal           @default(0) @db.Decimal(14, 2)
+  status                                             String            @default("Draft")
+  valid_until                                        DateTime?         @db.Date
+  terms                                              String?
+  notes                                              String?
+  created_by                                         String?           @db.Uuid
+  approved_by                                        String?           @db.Uuid
+  approved_at                                        DateTime?         @db.Timestamptz(6)
+  rejection_reason                                   String?
+  sent_at                                            DateTime?         @db.Timestamptz(6)
+  converted_invoice_id                               String?           @db.Uuid
+  created_at                                         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at                                         DateTime          @default(now()) @db.Timestamptz(6)
+  invoices_invoices_quotation_idToquotations         invoices?         @relation("invoices_quotation_idToquotations")
+  quotation_items                                    quotation_items[]
+  employees_quotations_approved_byToemployees        employees?        @relation("quotations_approved_byToemployees", fields: [approved_by], references: [id], onUpdate: NoAction)
+  invoices_quotations_converted_invoice_idToinvoices invoices?         @relation("quotations_converted_invoice_idToinvoices", fields: [converted_invoice_id], references: [id], onUpdate: NoAction)
+  employees_quotations_created_byToemployees         employees?        @relation("quotations_created_byToemployees", fields: [created_by], references: [id], onUpdate: NoAction)
+  leads                                              leads?            @relation(fields: [lead_id], references: [id], onUpdate: NoAction)
+
+  @@index([approved_by], map: "idx_quotations_approved_by")
+  @@index([converted_invoice_id], map: "idx_quotations_converted_invoice")
+  @@index([created_by], map: "idx_quotations_created_by")
+  @@index([lead_id], map: "idx_quotations_lead")
+  @@index([status, created_at(sort: Desc)], map: "idx_quotations_status_date")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sales_targets {
+  id                                             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id                                    String     @db.Uuid
+  period_start                                   DateTime   @db.Date
+  period_end                                     DateTime   @db.Date
+  target_revenue                                 Decimal    @default(0) @db.Decimal(14, 2)
+  target_deals                                   Int        @default(0)
+  currency                                       String     @default("AED")
+  notes                                          String?
+  created_by                                     String?    @db.Uuid
+  created_at                                     DateTime   @default(now()) @db.Timestamptz(6)
+  employees_sales_targets_created_byToemployees  employees? @relation("sales_targets_created_byToemployees", fields: [created_by], references: [id], onUpdate: NoAction)
+  employees_sales_targets_employee_idToemployees employees  @relation("sales_targets_employee_idToemployees", fields: [employee_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([employee_id, period_start, period_end])
+  @@index([created_by], map: "idx_sales_targets_created_by")
+  @@index([employee_id, period_start, period_end], map: "idx_sales_targets_employee_period")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tickets {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  client_name String
+  assigned_to String?
+  created_at  DateTime       @default(now()) @db.Timestamptz(6)
+  priority    TicketPriority @default(Medium)
+  status      TicketStatus   @default(Open)
+}
+
+enum ApprovalStatus {
+  None
+  Pending
+  Approved
+  Rejected
+}
+
+enum DepartmentType {
+  HR
+  Finance
+  Marketing
+  Sales
+  Operations
+}
+
+enum EmployeeRole {
+  Admin
+  Manager
+  Sales
+  Support
+  Developer
+}
+
+enum EmployeeStatus {
+  Active
+  OnLeave
+  Terminated
+}
+
+enum InvoiceStatus {
+  Draft
+  Sent
+  Paid
+  Overdue
+  Cancelled
+}
+
+enum LeadStatus {
+  New
+  Assigned
+  Contacted
+  Follow_up    @map("Follow-up")
+  Qualified
+  Converted
+  Disqualified
+}
+
+enum LeadTemperature {
+  Hot
+  Warm
+  Cold
+}
+
+enum PaymentStatus {
+  Unpaid
+  Partial
+  Paid
+}
+
+enum ProjectStatus {
+  Planning
+  In_Progress @map("In Progress")
+  Testing
+  Completed
+  On_Hold     @map("On Hold")
+}
+
+enum TicketPriority {
+  Low
+  Medium
+  High
+  Urgent
+}
+
+enum TicketStatus {
+  Open
+  In_Progress @map("In Progress")
+  Resolved
+  Closed
+}
+
+enum UserRole {
+  SuperAdmin
+  DeptHead
+  Employee
+}
