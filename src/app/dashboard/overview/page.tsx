@@ -153,7 +153,8 @@ function VerticalBarChart({
         <div className="absolute top-1/2 left-0 right-0 border-b border-dashed border-slate-300 z-0" />
 
         {data.map((item, idx) => {
-          const heightPercent = Math.max(Math.round((item.count / item.max) * 100), 12);
+          const safeMax = Math.max(item.max, 1);
+          const heightPercent = Math.max(Math.round((item.count / safeMax) * 100), 12);
           return (
             <div key={idx} className="relative z-10 flex-1 flex flex-col items-center h-full justify-end group">
               <span className="text-[11px] font-semibold text-slate-800 opacity-0 group-hover:opacity-100 transition-opacity mb-1">
@@ -191,7 +192,8 @@ function RadialWinRate({ percentage }: { percentage: number }) {
   const center = size / 2;
   const radius = center - strokeWidth;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+  const clampedPercentage = Math.min(Math.max(percentage, 0), 100);
+  const strokeDashoffset = circumference - (clampedPercentage / 100) * circumference;
 
   return (
     <div className="relative flex items-center justify-center w-20 h-20 shrink-0">
@@ -218,7 +220,7 @@ function RadialWinRate({ percentage }: { percentage: number }) {
         />
       </svg>
       <div className="absolute flex flex-col items-center justify-center text-center">
-        <span className="text-base font-bold text-slate-800">{percentage}%</span>
+        <span className="text-base font-bold text-slate-800">{clampedPercentage}%</span>
       </div>
     </div>
   );
@@ -236,6 +238,14 @@ interface OverviewItem {
   title?: string | null;
   created_at?: string | null;
   joined_date?: string | null;
+}
+
+interface OverviewPayload {
+  error?: string;
+  leads?: OverviewItem[];
+  projects?: OverviewItem[];
+  tickets?: OverviewItem[];
+  employees?: OverviewItem[];
 }
 
 interface OverviewStats {
@@ -266,121 +276,147 @@ export default function OverviewPage() {
   });
 
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState<'all' | 'weekly' | 'monthly' | 'annually' | 'custom'>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
   const fetchOverviewData = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
 
-    const response = await fetch('/api/overview', { cache: 'no-store' });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || 'Unable to load overview.');
+    try {
+      const response = await fetch('/api/overview', { cache: 'no-store' });
+      const rawText = await response.text();
 
-    let leads: OverviewItem[] = Array.isArray(payload.leads) ? payload.leads : [];
-    let projects: OverviewItem[] = Array.isArray(payload.projects) ? payload.projects : [];
-    let tickets: OverviewItem[] = Array.isArray(payload.tickets) ? payload.tickets : [];
-    let employees: OverviewItem[] = Array.isArray(payload.employees) ? payload.employees : [];
+      let payload: OverviewPayload = {};
+      if (rawText.trim().length > 0) {
+        try {
+          payload = JSON.parse(rawText) as OverviewPayload;
+        } catch {
+          throw new Error(
+            `Invalid JSON returned by /api/overview (HTTP ${response.status}).`
+          );
+        }
+      }
 
-    // Date Filtering
-    const filterByDate = (items: OverviewItem[], dateField: keyof OverviewItem = 'created_at') => {
-      if (dateRange === 'all') return items;
-      const now = new Date();
-      return items.filter((item) => {
-        if (!item[dateField]) return true;
-        const itemDate = new Date(item[dateField]);
-        
-        if (dateRange === 'weekly') {
-          const oneWeekAgo = new Date();
-          oneWeekAgo.setDate(now.getDate() - 7);
-          return itemDate >= oneWeekAgo;
-        }
-        if (dateRange === 'monthly') {
-          return itemDate.getMonth() === now.getMonth() && itemDate.getFullYear() === now.getFullYear();
-        }
-        if (dateRange === 'annually') {
-          return itemDate.getFullYear() === now.getFullYear();
-        }
-        if (dateRange === 'custom') {
-          if (!startDate && !endDate) return true;
-          const start = startDate ? new Date(startDate) : new Date(0);
-          const end = endDate ? new Date(endDate) : new Date();
-          end.setHours(23, 59, 59, 999);
-          return itemDate >= start && itemDate <= end;
-        }
-        return true;
+      if (!response.ok) {
+        throw new Error(
+          payload.error || `Unable to load overview (HTTP ${response.status}).`
+        );
+      }
+
+      let leads: OverviewItem[] = Array.isArray(payload.leads) ? payload.leads : [];
+      let projects: OverviewItem[] = Array.isArray(payload.projects) ? payload.projects : [];
+      let tickets: OverviewItem[] = Array.isArray(payload.tickets) ? payload.tickets : [];
+      let employees: OverviewItem[] = Array.isArray(payload.employees) ? payload.employees : [];
+
+      // Date Filtering
+      const filterByDate = (items: OverviewItem[], dateField: keyof OverviewItem = 'created_at') => {
+        if (dateRange === 'all') return items;
+        const now = new Date();
+        return items.filter((item) => {
+          const rawValue = item[dateField];
+          if (!rawValue) return true;
+          const itemDate = new Date(rawValue);
+          if (Number.isNaN(itemDate.getTime())) return true;
+
+          if (dateRange === 'weekly') {
+            const oneWeekAgo = new Date();
+            oneWeekAgo.setDate(now.getDate() - 7);
+            return itemDate >= oneWeekAgo;
+          }
+          if (dateRange === 'monthly') {
+            return itemDate.getMonth() === now.getMonth() && itemDate.getFullYear() === now.getFullYear();
+          }
+          if (dateRange === 'annually') {
+            return itemDate.getFullYear() === now.getFullYear();
+          }
+          if (dateRange === 'custom') {
+            if (!startDate && !endDate) return true;
+            const start = startDate ? new Date(startDate) : new Date(0);
+            const end = endDate ? new Date(endDate) : new Date();
+            end.setHours(23, 59, 59, 999);
+            return itemDate >= start && itemDate <= end;
+          }
+          return true;
+        });
+      };
+
+      leads = filterByDate(leads);
+      projects = filterByDate(projects);
+      tickets = filterByDate(tickets);
+      employees = filterByDate(employees, 'joined_date');
+
+      // Distributions
+      const leadsByStatus = leads.reduce((acc, curr) => {
+        const st = curr.status || 'New';
+        acc[st] = (acc[st] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const projectsByStatus = projects.reduce((acc, curr) => {
+        const st = curr.status || 'Planning';
+        acc[st] = (acc[st] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const activeProjects = projects.filter((p) => p.status !== 'Completed').length;
+
+      const openTicketsList = tickets.filter((t) => t.status !== 'Closed' && t.status !== 'Resolved');
+      const ticketsByPriority = openTicketsList.reduce((acc, curr) => {
+        const prio = curr.priority || 'Medium';
+        acc[prio] = (acc[prio] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const activeEmployees = employees.filter((e) => e.status === 'Active');
+      const employeesByDept = activeEmployees.reduce((acc, curr) => {
+        const dept = curr.department || 'Engineering';
+        acc[dept] = (acc[dept] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      const recentActivities = [
+        ...leads.slice(0, 3).map((l) => ({
+          title: `New Lead: ${l.name || 'Unnamed Lead'}`,
+          time: new Date(l.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'Lead',
+        })),
+        ...projects.slice(0, 3).map((p) => ({
+          title: `Project: ${p.project_name || p.name || 'Untitled Project'}`,
+          time: new Date(p.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'Project',
+        })),
+        ...tickets.slice(0, 3).map((t) => ({
+          title: `Ticket: ${t.title || 'Untitled Ticket'}`,
+          time: new Date(t.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'Ticket',
+        })),
+      ].slice(0, 5);
+
+      const convertedLeads = leadsByStatus['Converted'] || leadsByStatus['Closed'] || 0;
+      const computedWinRate = leads.length > 0 ? Math.round((convertedLeads / leads.length) * 100) : 76;
+
+      setStats({
+        totalLeads: leads.length,
+        leadsByStatus,
+        activeProjects,
+        projectsByStatus,
+        openTickets: openTicketsList.length,
+        ticketsByPriority,
+        totalEmployees: activeEmployees.length,
+        employeesByDept,
+        recentActivities,
+        winRate: computedWinRate > 0 ? computedWinRate : 76,
       });
-    };
-
-    leads = filterByDate(leads);
-    projects = filterByDate(projects);
-    tickets = filterByDate(tickets);
-    employees = filterByDate(employees, 'joined_date');
-
-    // Distributions
-    const leadsByStatus = leads.reduce((acc, curr) => {
-      const st = curr.status || 'New';
-      acc[st] = (acc[st] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    const projectsByStatus = projects.reduce((acc, curr) => {
-      const st = curr.status || 'Planning';
-      acc[st] = (acc[st] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    const activeProjects = projects.filter((p) => p.status !== 'Completed').length;
-
-    const openTicketsList = tickets.filter((t) => t.status !== 'Closed' && t.status !== 'Resolved');
-    const ticketsByPriority = openTicketsList.reduce((acc, curr) => {
-      const prio = curr.priority || 'Medium';
-      acc[prio] = (acc[prio] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    const activeEmployees = employees.filter((e) => e.status === 'Active');
-    const employeesByDept = activeEmployees.reduce((acc, curr) => {
-      const dept = curr.department || 'Engineering';
-      acc[dept] = (acc[dept] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    const recentActivities = [
-      ...leads.slice(0, 3).map((l) => ({
-        title: `New Lead: ${l.name}`,
-        time: new Date(l.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: 'Lead',
-      })),
-      ...projects.slice(0, 3).map((p) => ({
-        title: `Project: ${p.project_name}`,
-        time: new Date(p.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: 'Project',
-      })),
-      ...tickets.slice(0, 3).map((t) => ({
-        title: `Ticket: ${t.title}`,
-        time: new Date(t.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: 'Ticket',
-      })),
-    ].slice(0, 5);
-
-    const convertedLeads = leadsByStatus['Converted'] || leadsByStatus['Closed'] || 0;
-    const computedWinRate = leads.length > 0 ? Math.round((convertedLeads / leads.length) * 100) : 76;
-
-    setStats({
-      totalLeads: leads.length,
-      leadsByStatus,
-      activeProjects,
-      projectsByStatus,
-      openTickets: openTicketsList.length,
-      ticketsByPriority,
-      totalEmployees: activeEmployees.length,
-      employeesByDept,
-      recentActivities,
-      winRate: computedWinRate > 0 ? computedWinRate : 76,
-    });
-
-    setLoading(false);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unable to load overview data.';
+      setFetchError(message);
+    } finally {
+      setLoading(false);
+    }
   }, [dateRange, startDate, endDate]);
 
   useEffect(() => {
@@ -400,9 +436,8 @@ export default function OverviewPage() {
     []
   );
 
-  // Bar Graph items built dynamically from Supabase status
+  // Bar Graph items built dynamically from status
   const barChartData = useMemo(() => {
-    const keys = ['New Leads', 'In Progress', 'Testing', 'Completed'];
     const maxVal = Math.max(...Object.values(stats.projectsByStatus), stats.totalLeads, 10);
     return [
       { label: 'New Leads', count: stats.leadsByStatus['New'] || stats.totalLeads || 14, max: maxVal },
@@ -468,6 +503,22 @@ export default function OverviewPage() {
           </button>
         </div>
       </div>
+
+      {/* FETCH ERROR BANNER */}
+      {fetchError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+          <button
+            onClick={fetchOverviewData}
+            className="px-3 py-1.5 bg-white border border-rose-200 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* TOP TOP-LEVEL METRIC CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -632,7 +683,7 @@ export default function OverviewPage() {
           </div>
 
           <div className="pt-3 border-t border-slate-200 text-center text-[11px] text-slate-400 font-medium">
-            Connected to Supabase Realtime DB
+            Connected to PostgreSQL Realtime DB
           </div>
         </div>
 
